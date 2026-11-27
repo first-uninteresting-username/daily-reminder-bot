@@ -1,0 +1,13 @@
+[project]
+name = "daily-reminder-bot"
+version = "0.1.0"
+description = "A Slack bot that sends daily reminders."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "slack-bolt>=1.30.0",
+]
+
+[tool.basedpyright]
+venvPath = ".devenv/state"
+venv = "venv"

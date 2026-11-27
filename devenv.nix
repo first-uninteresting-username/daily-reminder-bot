@@ -1,5 +1,17 @@
 {pkgs, ...}: {
-  packages = [pkgs.git];
+  packages = [
+    pkgs.git
+    pkgs.basedpyright
+  ];
+
+  languages.python = {
+    enable = true;
+    venv.enable = true;
+    uv = {
+      enable = true;
+      sync.enable = true;
+    };
+  };
 
   git-hooks.hooks = {
     check-added-large-files.enable = true;
