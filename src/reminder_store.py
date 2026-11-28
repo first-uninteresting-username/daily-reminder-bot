@@ -26,27 +26,14 @@ class ReminderStore:
         rows: list[sqlite3.Row] = self.conn.execute(
             read_sql_file("get_all.sql")
         ).fetchall()
-        reminders: list[Reminder] = []
-        for row in rows:
-            zone = ZoneInfo(cast(str, row["time_zone"]))
-            r = Reminder(
-                text=cast(str, row["text"]),
-                time=time_from_sql(cast(str, row["time"]), zone),
-                repeats_daily=int_to_bool(cast(int, row["repeats_daily"])),
-                user=cast(str, row["user"]),
-                time_zone=cast(str, row["time_zone"]),
-                next_fire_at=datetime.fromtimestamp(
-                    cast(int, row["next_fire_at"]), tz=zone
-                ),
-                date=date_from_sql(cast(str, row["date"])),
-                id=cast(int, row["id"]),
-            )
-            reminders.append(r)
-        return reminders
+        return rows_to_reminder_list(rows)
 
     # List all reminders for user id
     def list_for_user(self, user: str) -> list[Reminder]:
-        pass
+        rows: list[sqlite3.Row] = self.conn.execute(
+            read_sql_file("get_for_user.sql"), {"user": user}
+        ).fetchall()
+        return rows_to_reminder_list(rows)
 
     # Get earliest time when one of the reminders should fire
     def get_first_due_time(self) -> int | None:
@@ -64,6 +51,26 @@ class ReminderStore:
 
     def close(self):
         pass
+
+
+def rows_to_reminder_list(rows: list[sqlite3.Row]) -> list[Reminder]:
+    reminders: list[Reminder] = []
+    for row in rows:
+        zone = ZoneInfo(cast(str, row["time_zone"]))
+        r = Reminder(
+            text=cast(str, row["text"]),
+            time=time_from_sql(cast(str, row["time"]), zone),
+            repeats_daily=int_to_bool(cast(int, row["repeats_daily"])),
+            user=cast(str, row["user"]),
+            time_zone=cast(str, row["time_zone"]),
+            next_fire_at=datetime.fromtimestamp(
+                cast(int, row["next_fire_at"]), tz=zone
+            ),
+            date=date_from_sql(cast(str, row["date"])),
+            id=cast(int, row["id"]),
+        )
+        reminders.append(r)
+    return reminders
 
 
 def read_sql_file(file_name: str) -> str:
