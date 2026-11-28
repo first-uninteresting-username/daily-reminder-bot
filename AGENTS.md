@@ -24,9 +24,14 @@ Parsing rules (the spec's gotchas):
 - A time without a UTC offset is in the sender's Slack timezone (the `tz`
   field from `users.info`), not the server's.
 
+Decisions made:
+
+- Reminders are stored in SQLite (standard-library `sqlite3`), so they survive
+  a restart. `src/reminder_store.py` (`ReminderStore`) owns the connection and
+  the `reminders` table schema.
+
 Open decisions (ask the user before settling these; record the answer here):
 
-- Where reminders are stored, so they survive a restart.
 - How users list or cancel reminders.
 - What to do with a one-off date-time that is already in the past.
 

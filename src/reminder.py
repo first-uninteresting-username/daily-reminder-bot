@@ -12,6 +12,7 @@ class Reminder:
     time_zone: str
     next_fire_at: datetime
     date: date | None = None
+    id: int | None = None
 
     # Todo: Change None returns to errors
     @classmethod
