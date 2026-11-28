@@ -1,5 +1,8 @@
 import sqlite3
+from datetime import date, datetime, time
 from pathlib import Path
+from typing import cast
+from zoneinfo import ZoneInfo
 
 from src.reminder import Reminder
 
@@ -8,8 +11,9 @@ class ReminderStore:
     def __init__(self, path: str) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.conn: sqlite3.Connection = sqlite3.connect(path)
-        schema = Path(__file__).parent / "sql" / "create_table.sql"
-        _ = self.conn.executescript(schema.read_text(encoding="utf-8"))
+        _ = self.conn.executescript(read_sql_file("create_table.sql"))
+
+        self.conn.row_factory = sqlite3.Row
 
     # Return the id
     def add(self, reminder: Reminder) -> int:
@@ -19,20 +23,40 @@ class ReminderStore:
         pass
 
     def list_all(self) -> list[Reminder]:
-        pass
+        rows: list[sqlite3.Row] = self.conn.execute(
+            read_sql_file("get_all.sql")
+        ).fetchall()
+        reminders: list[Reminder] = []
+        for row in rows:
+            zone = ZoneInfo(cast(str, row["time_zone"]))
+            r = Reminder(
+                text=cast(str, row["text"]),
+                time=time_from_sql(cast(str, row["time"]), zone),
+                repeats_daily=int_to_bool(cast(int, row["repeats_daily"])),
+                user=cast(str, row["user"]),
+                time_zone=cast(str, row["time_zone"]),
+                next_fire_at=datetime.fromtimestamp(
+                    cast(int, row["next_fire_at"]), tz=zone
+                ),
+                date=date_from_sql(cast(str, row["date"])),
+                id=cast(int, row["id"]),
+            )
+            reminders.append(r)
+        return reminders
 
-    # List all reminders for the user
+    # List all reminders for user id
     def list_for_user(self, user: str) -> list[Reminder]:
         pass
 
     # Get earliest time when one of the reminders should fire
-    def get_first_due_time(self) -> int:
-        schema = Path(__file__).parent / "sql" / "get_first_due.sql"
-        row = self.conn.execute(schema.read_text(encoding="utf-8")).fetchone()
+    def get_first_due_time(self) -> int | None:
+        row: sqlite3.Row | None = self.conn.execute(
+            read_sql_file("get_first_due.sql")
+        ).fetchone()
         if row is None:
             # Todo: handle properly
-            return 0
-        return row[0]
+            return None
+        return cast("int", row["next_fire_at"])
 
     # Reschedule a reminder by one day
     def reschedule(self, id: int) -> None:
@@ -40,3 +64,26 @@ class ReminderStore:
 
     def close(self):
         pass
+
+
+def read_sql_file(file_name: str) -> str:
+    file = Path(__file__).parent / "sql" / file_name
+    return file.read_text(encoding="utf-8")
+
+
+def time_from_sql(text: str, zone: ZoneInfo) -> time:
+    parsed = time.fromisoformat(text)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=zone)
+    return parsed
+
+
+def date_from_sql(text: str | None) -> date | None:
+    if text is None:
+        return None
+    return date.fromisoformat(text)
+
+
+def int_to_bool(bit: int) -> bool:
+    # Who needs to check if the integer is correct? /j
+    return bit == 1
