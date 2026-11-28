@@ -4,6 +4,7 @@ from typing import Any
 
 from slack_bolt import App, Say
 from slack_bolt.adapter.socket_mode import SocketModeHandler
+from slack_sdk import WebClient
 
 from .reminder import Reminder
 from .responses import USAGE_RESPONSE
@@ -15,7 +16,7 @@ app = App(token=SLACK_BOT_TOKEN)
 
 
 @app.event("message")
-def handle_dm(event: dict[str, Any], say: Say, logger: Logger):
+def handle_dm(event: dict[str, Any], say: Say, client: WebClient, logger: Logger):
     if event.get("channel_type") != "im":
         return
     if "bot_id" in event or "subtype" in event:
@@ -23,8 +24,16 @@ def handle_dm(event: dict[str, Any], say: Say, logger: Logger):
 
     text = event.get("text", "")
     user = event.get("user", "")
+    # So basedpyright doesn't complain about types
+    if not isinstance(text, str):
+        return
+    if not isinstance(user, str):
+        return
 
-    reminder = Reminder.from_message(text)
+    info = client.users_info(user=user)
+    tz_name = info["user"]["tz"]
+
+    reminder = Reminder.from_message(text, user, tz_name)
     if reminder is None:
         _ = say(USAGE_RESPONSE)
 
