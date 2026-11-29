@@ -16,8 +16,25 @@ class ReminderStore:
         self.conn.row_factory = sqlite3.Row
 
     # Return the id
-    def add(self, reminder: Reminder) -> int:
-        pass
+    def add(self, r: Reminder) -> int:
+        d = {
+            "text": r.text,
+            "time": r.time.isoformat(),
+            "repeats_daily": bool_to_int_sql(r.repeats_daily),
+            "user": r.user,
+            "time_zone": r.time_zone,
+            "next_fire_at": int(r.next_fire_at.timestamp()),
+            "date": r.date.isoformat() if r.date is not None else None,
+        }
+        with self.conn:
+            row = cast(
+                sqlite3.Row | None,
+                self.conn.execute(read_sql_file("add_row.sql"), d).fetchone(),
+            )
+        if row is None:
+            raise RuntimeError("INSERT ... RETURNING id returned no row")
+
+        return cast(int, row["id"])
 
     # Return true if reminder was deleted
     def delete(self, id: int, user: str) -> bool:
@@ -61,13 +78,14 @@ class ReminderStore:
 def rows_to_reminder_list(rows: list[sqlite3.Row]) -> list[Reminder]:
     reminders: list[Reminder] = []
     for row in rows:
-        zone = ZoneInfo(cast(str, row["time_zone"]))
+        z = cast(str, row["time_zone"])
+        zone = ZoneInfo(z)
         r = Reminder(
             text=cast(str, row["text"]),
             time=time_from_sql(cast(str, row["time"]), zone),
-            repeats_daily=int_to_bool(cast(int, row["repeats_daily"])),
+            repeats_daily=int_to_bool_sql(cast(int, row["repeats_daily"])),
             user=cast(str, row["user"]),
-            time_zone=cast(str, row["time_zone"]),
+            time_zone=z,
             next_fire_at=datetime.fromtimestamp(
                 cast(int, row["next_fire_at"]), tz=zone
             ),
@@ -96,6 +114,10 @@ def date_from_sql(text: str | None) -> date | None:
     return date.fromisoformat(text)
 
 
-def int_to_bool(bit: int) -> bool:
+def int_to_bool_sql(bit: int) -> bool:
     # Who needs to check if the integer is correct? /j
     return bit == 1
+
+
+def bool_to_int_sql(b: bool) -> int:
+    return 1 if b else 0
