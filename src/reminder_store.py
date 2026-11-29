@@ -19,8 +19,13 @@ class ReminderStore:
     def add(self, reminder: Reminder) -> int:
         pass
 
-    def delete(self, id: int) -> None:
-        pass
+    # Return true if reminder was deleted
+    def delete(self, id: int, user: str) -> bool:
+        with self.conn:
+            cursor = self.conn.execute(
+                read_sql_file("delete_reminder.sql"), {"id": id, "user": user}
+            )
+        return cursor.rowcount == 1
 
     def list_all(self) -> list[Reminder]:
         rows: list[sqlite3.Row] = self.conn.execute(
