@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import cast
 from zoneinfo import ZoneInfo
@@ -59,9 +59,10 @@ class ReminderStore:
 
     # Get earliest time when one of the reminders should fire
     def get_first_due_time(self) -> int | None:
-        row: sqlite3.Row | None = self.conn.execute(
-            read_sql_file("get_first_due.sql")
-        ).fetchone()
+        row = cast(
+            sqlite3.Row | None,
+            self.conn.execute(read_sql_file("get_first_due.sql")).fetchone(),
+        )
         if row is None:
             # Todo: handle properly
             return None
@@ -69,7 +70,31 @@ class ReminderStore:
 
     # Reschedule a reminder by one day
     def reschedule(self, id: int) -> None:
-        pass
+        row = cast(
+            sqlite3.Row | None,
+            self.conn.execute(
+                read_sql_file("get_reschedule_info.sql"), {"id": id}
+            ).fetchone(),
+        )
+        if row is None:
+            # Todo: handle properly
+            pass
+
+        next_fire_at = cast(int, row["next_fire_at"])  # this is unix timestamp
+        repeats_daily = int_to_bool_sql(cast(int, row["repeats_daily"]))
+        zone = ZoneInfo(cast(str, row["time_zone"]))
+        if not repeats_daily:
+            # Todo: handle properly
+            pass
+        t = datetime.fromtimestamp(next_fire_at, tz=zone) + timedelta(days=1)
+        with self.conn:
+            cursor = self.conn.execute(
+                read_sql_file("reschedule.sql"),
+                {"id": id, "next_fire_at": int(t.timestamp())},
+            )
+            if cursor.rowcount != 1:
+                # Todo: handle properly
+                pass
 
     def close(self):
         pass
