@@ -1,10 +1,17 @@
 import sqlite3
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from typing import cast
+from types import TracebackType
+from typing import Self, cast
 from zoneinfo import ZoneInfo
 
 from src.reminder import Reminder
+
+
+class ReminderNotFoundError(LookupError):
+    def __init__(self, id: int) -> None:
+        super().__init__(f"no reminder with id {id}")
+        self.id: int = id
 
 
 class ReminderStore:
@@ -64,11 +71,10 @@ class ReminderStore:
             self.conn.execute(read_sql_file("get_first_due.sql")).fetchone(),
         )
         if row is None:
-            # Todo: handle properly
             return None
         return cast("int", row["next_fire_at"])
 
-    # Reschedule a reminder by one day
+    # Reschedule a daily reminder by one day.
     def reschedule(self, id: int) -> None:
         row = cast(
             sqlite3.Row | None,
@@ -77,15 +83,13 @@ class ReminderStore:
             ).fetchone(),
         )
         if row is None:
-            # Todo: handle properly
-            pass
+            raise ReminderNotFoundError(id)
 
         next_fire_at = cast(int, row["next_fire_at"])  # this is unix timestamp
         repeats_daily = int_to_bool_sql(cast(int, row["repeats_daily"]))
         zone = ZoneInfo(cast(str, row["time_zone"]))
         if not repeats_daily:
-            # Todo: handle properly
-            pass
+            raise ValueError(f"reminder {id} is one-off and cannot be rescheduled")
         t = datetime.fromtimestamp(next_fire_at, tz=zone) + timedelta(days=1)
         with self.conn:
             cursor = self.conn.execute(
@@ -93,11 +97,21 @@ class ReminderStore:
                 {"id": id, "next_fire_at": int(t.timestamp())},
             )
             if cursor.rowcount != 1:
-                # Todo: handle properly
-                pass
+                raise ReminderNotFoundError(id)
 
-    def close(self):
-        pass
+    def close(self) -> None:
+        self.conn.close()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self.close()
 
 
 def rows_to_reminder_list(rows: list[sqlite3.Row]) -> list[Reminder]:
