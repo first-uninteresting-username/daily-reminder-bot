@@ -1,4 +1,5 @@
 import sqlite3
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from types import TracebackType
@@ -12,6 +13,12 @@ class ReminderNotFoundError(LookupError):
     def __init__(self, id: int) -> None:
         super().__init__(f"no reminder with id {id}")
         self.id: int = id
+
+
+@dataclass(frozen=True)
+class Ban:
+    reason: str | None
+    banned_at: int
 
 
 class ReminderStore:
@@ -114,8 +121,7 @@ class ReminderStore:
     ) -> None:
         self.close()
 
-    # Returns false if the user was banned already
-    def ban(self, user: str, reason: str | None = None) -> bool:
+    def ban(self, user: str, reason: str | None = None) -> Ban | None:
         with self.conn:
             cursor = self.conn.execute(
                 read_sql_file("ban_user.sql"),
@@ -125,10 +131,20 @@ class ReminderStore:
                     "reason": reason,
                 },
             )
-        return cursor.rowcount == 1
+            if cursor.rowcount == 1:
+                return None
+            row = cast(
+                sqlite3.Row | None,
+                self.conn.execute(
+                    read_sql_file("is_user_banned.sql"), {"user": user}
+                ).fetchone(),
+            )
+        if row is None:
+            raise RuntimeError(f"ban for {user} conflicted but no row was found")
+        return row_to_ban(row)
 
-    # Return the reason for the ban or none if the user isn't banned
-    def is_banned(self, user: str) -> str | None:
+    # Return the user's ban, or None if the user isn't banned
+    def is_banned(self, user: str) -> Ban | None:
         row = cast(
             sqlite3.Row | None,
             self.conn.execute(
@@ -137,13 +153,20 @@ class ReminderStore:
         )
         if row is None:
             return None
-        return cast(str | None, row["reason"]) or ""
+        return row_to_ban(row)
 
-    # Return true if the user was unbanned, false if they were not banned.
-    def unban(self, user: str) -> bool:
+    # Return the removed ban, or None if the user was not banned.
+    def unban(self, user: str) -> Ban | None:
         with self.conn:
-            cursor = self.conn.execute(read_sql_file("unban_user.sql"), {"user": user})
-        return cursor.rowcount == 1
+            row = cast(
+                sqlite3.Row | None,
+                self.conn.execute(
+                    read_sql_file("unban_user.sql"), {"user": user}
+                ).fetchone(),
+            )
+        if row is None:
+            return None
+        return row_to_ban(row)
 
 
 def rows_to_reminder_list(rows: list[sqlite3.Row]) -> list[Reminder]:
@@ -165,6 +188,13 @@ def rows_to_reminder_list(rows: list[sqlite3.Row]) -> list[Reminder]:
         )
         reminders.append(r)
     return reminders
+
+
+def row_to_ban(row: sqlite3.Row) -> Ban:
+    return Ban(
+        reason=cast(str | None, row["reason"]),
+        banned_at=cast(int, row["banned_at"]),
+    )
 
 
 def read_sql_file(file_name: str) -> str:
