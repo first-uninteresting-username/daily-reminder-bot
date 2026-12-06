@@ -56,6 +56,7 @@ devenv shell
 <!-- Be honest: what (if anything) AI was used for, and roughly how much. -->
 
 - `AGENTS.md` is AI written
+- I used AI for implementing few minor helper functions
 
 ## Credits
 

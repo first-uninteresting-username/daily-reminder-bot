@@ -5,10 +5,16 @@ from slack_bolt.adapter.socket_mode import SocketModeHandler
 from slack_sdk import WebClient
 
 from src.const import DB_PATH
-from src.lookup_helpers import extract_command, lookup_timezone
+from src.lookup_helpers import extract_command, format_reminder_rows, lookup_timezone
 from src.reminder import Reminder
 from src.reminder_store import ReminderStore
-from src.responses import ACK_RESPONSE, BAN_RESPONSE, NO_BAN_REASON, USAGE_RESPONSE
+from src.responses import (
+    ACK_RESPONSE,
+    BAN_RESPONSE,
+    NO_BAN_REASON,
+    NO_REMINDER_RESPONSE,
+    USAGE_RESPONSE,
+)
 
 SLACK_BOT_TOKEN = environ["SLACK_BOT_TOKEN"]
 SLACK_APP_TOKEN = environ["SLACK_APP_TOKEN"]
@@ -47,6 +53,48 @@ def handle_create_command(
         id = store.add(reminder)
         _ = respond(ACK_RESPONSE.format(id=id))
 
+
+# List command
+@app.command("/daily-reminder-list")
+def handle_list_command(ack: Ack, respond: Respond, command: dict[str, object]):
+    _ = ack()
+
+    textuser = extract_command(command)
+    if textuser is None:
+        return
+    _, user = textuser
+
+    with ReminderStore(DB_PATH) as store:
+        ban = store.is_banned(user)
+        if ban is not None:
+            _ = respond(
+                BAN_RESPONSE.format(
+                    banned_at=ban.banned_at, reason=ban.reason or NO_BAN_REASON
+                )
+            )
+            return
+        reminders = store.list_for_user(user)
+        if reminders == []:
+            _ = respond(NO_REMINDER_RESPONSE)
+            return
+
+        _ = respond(
+            text="Your reminders",
+            blocks=[
+                {
+                    "type": "table",
+                    "column_settings": [{"align": "right"}, {"is_wrapped": True}, {}],
+                    "rows": format_reminder_rows(reminders),
+                }
+            ],
+        )
+
+
+# Delete command
+
+# Privacy policy command
+
+# Firing reminders
 
 if __name__ == "__main__":
     SocketModeHandler(app, SLACK_APP_TOKEN).start()
