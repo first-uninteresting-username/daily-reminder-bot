@@ -25,6 +25,7 @@ class ReminderStore:
     def __init__(self, path: str) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.conn: sqlite3.Connection = sqlite3.connect(path)
+        _ = self.conn.execute("PRAGMA secure_delete = ON")
         _ = self.conn.executescript(read_sql_file("create_reminders_table.sql"))
         _ = self.conn.executescript(read_sql_file("create_banned_users_table.sql"))
 

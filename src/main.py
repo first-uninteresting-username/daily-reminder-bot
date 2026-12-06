@@ -1,10 +1,11 @@
+from ast import operator
 from os import environ
 
 from slack_bolt import Ack, App, Respond
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 from slack_sdk import WebClient
 
-from src.const import DB_PATH
+from src.const import ADDITIONAL_NOTES, DB_PATH, OPERATOR_EMAIL, OPERATOR_NAME
 from src.lookup_helpers import extract_command, format_reminder_rows, lookup_timezone
 from src.reminder import Reminder
 from src.reminder_store import ReminderStore
@@ -14,7 +15,9 @@ from src.responses import (
     INVALID_ID_RESPONSE,
     NO_BAN_REASON,
     NO_REMINDER_RESPONSE,
+    PRIVACY_POLICY_RESPONSE,
     SUCCESSFULL_DELETION_RESPONSE,
+    TERMS_OF_SERVICE_RESPONSE,
     UNSUCCESSFUL_DELETION_RESPONSE,
     USAGE_RESPONSE,
 )
@@ -128,6 +131,24 @@ def handle_delete_command(ack: Ack, respond: Respond, command: dict[str, object]
 
 
 # Privacy policy command
+@app.command("/daily-reminder-info")
+def handle_info_command(ack: Ack, respond: Respond):
+    _ = ack()
+    _ = respond(
+        PRIVACY_POLICY_RESPONSE.format(
+            operator_name=OPERATOR_NAME,
+            operator_email=OPERATOR_EMAIL,
+            additional_notes=ADDITIONAL_NOTES,
+        )
+    )
+    _ = respond(
+        TERMS_OF_SERVICE_RESPONSE.format(
+            operator_name=OPERATOR_NAME,
+            operator_email=OPERATOR_EMAIL,
+            additional_notes=ADDITIONAL_NOTES,
+        )
+    )
+
 
 # Firing reminders
 

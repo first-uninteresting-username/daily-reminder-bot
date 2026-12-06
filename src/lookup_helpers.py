@@ -31,7 +31,7 @@ def format_reminder_rows(reminders: list[Reminder]) -> list[list[dict[str, str]]
     rows = [REMINDER_TABLE_HEADER]
     for reminder in reminders:
         if reminder.id is None:
-            raise ValueError(f"reminder {reminder.text!r} has no id")
+            raise ValueError("reminder has no id")
         rows.append([str(reminder.id), reminder.text, describe_when(reminder)])
     return [[{"type": "raw_text", "text": value} for value in row] for row in rows]
 
