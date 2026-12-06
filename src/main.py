@@ -11,8 +11,11 @@ from src.reminder_store import ReminderStore
 from src.responses import (
     ACK_RESPONSE,
     BAN_RESPONSE,
+    INVALID_ID_RESPONSE,
     NO_BAN_REASON,
     NO_REMINDER_RESPONSE,
+    SUCCESSFULL_DELETION_RESPONSE,
+    UNSUCCESSFUL_DELETION_RESPONSE,
     USAGE_RESPONSE,
 )
 
@@ -91,6 +94,38 @@ def handle_list_command(ack: Ack, respond: Respond, command: dict[str, object]):
 
 
 # Delete command
+@app.command("/daily-reminder-delete")
+def handle_delete_command(ack: Ack, respond: Respond, command: dict[str, object]):
+    _ = ack()
+    textuser = extract_command(command)
+    if textuser is None:
+        return
+    text, user = textuser
+
+    with ReminderStore(DB_PATH) as store:
+        ban = store.is_banned(user)
+        if ban is not None:
+            _ = respond(
+                BAN_RESPONSE.format(
+                    banned_at=ban.banned_at, reason=ban.reason or NO_BAN_REASON
+                )
+            )
+            return
+
+        try:
+            reminder_id = int(text)
+        except ValueError:
+            _ = respond(INVALID_ID_RESPONSE)
+            return
+
+        success = store.delete(reminder_id, user)
+        if success:
+            _ = respond(SUCCESSFULL_DELETION_RESPONSE.format(id=reminder_id))
+            return
+        else:
+            _ = respond(UNSUCCESSFUL_DELETION_RESPONSE.format(id=reminder_id))
+            return
+
 
 # Privacy policy command
 
