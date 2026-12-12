@@ -58,6 +58,7 @@ devenv shell
 - `AGENTS.md` is AI written
 - I used AI for implementing few minor helper functions
 - AI wrote privacy policy and TOS
+- Logging is done by AI
 
 ## Credits
 

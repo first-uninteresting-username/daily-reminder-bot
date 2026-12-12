@@ -13,6 +13,8 @@ type SendFn = Callable[[str, str], None]
 
 type NowFn = Callable[[], int]
 
+RETRY_DELAY_SECONDS = 60
+
 
 def unix_now() -> int:
     return floor(datetime.now(tz=UTC).timestamp())
@@ -67,8 +69,7 @@ class Scheduler:
                 try:
                     self._fire(store, reminder, current)
                 except Exception:
-                    pass
-                    # log properly
+                    logger.exception("failed to fire reminder %s", reminder.id)
 
             return store.get_first_due_time()
 
@@ -89,10 +90,17 @@ class Scheduler:
 
     def _run(self) -> None:
         while not self.stopping:
-            next_due = self.run_once()
-            if next_due is None:
-                timeout = None
+            try:
+                next_due = self.run_once()
+            except Exception:
+                logger.exception(
+                    "scheduler pass failed, retrying in %s s", RETRY_DELAY_SECONDS
+                )
+                timeout = RETRY_DELAY_SECONDS
             else:
-                timeout = max(1, next_due - self.now())
+                if next_due is None:
+                    timeout = None
+                else:
+                    timeout = max(1, next_due - self.now())
             _ = self.wake_event.wait(timeout)
             self.wake_event.clear()

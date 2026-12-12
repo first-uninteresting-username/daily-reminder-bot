@@ -1,3 +1,4 @@
+import logging
 from os import environ
 
 from slack_bolt import Ack, App, Respond
@@ -26,6 +27,16 @@ SLACK_BOT_TOKEN = environ["SLACK_BOT_TOKEN"]
 SLACK_APP_TOKEN = environ["SLACK_APP_TOKEN"]
 
 app = App(token=SLACK_BOT_TOKEN)
+
+
+@app.error
+def log_unhandled_error(
+    error: Exception, body: dict[str, object], logger: logging.Logger
+) -> None:
+    # Bolt calls this for any exception a command handler doesn't catch.
+    # Log which command failed, but not `body`: it holds the user's reminder
+    # text and user ID, which the privacy policy doesn't cover logging.
+    logger.error("unhandled error in %s", body.get("command"), exc_info=error)
 
 
 def send_dm(user: str, text: str) -> None:
@@ -155,6 +166,10 @@ def handle_info_command(ack: Ack, respond: Respond):
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
     scheduler = Scheduler(
         db_path=DB_PATH,
         send=send_dm,
