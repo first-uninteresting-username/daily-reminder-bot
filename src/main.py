@@ -1,4 +1,3 @@
-from ast import operator
 from os import environ
 
 from slack_bolt import Ack, App, Respond

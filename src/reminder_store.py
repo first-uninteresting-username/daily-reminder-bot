@@ -84,7 +84,7 @@ class ReminderStore:
         return cast("int", row["next_fire_at"])
 
     # Reschedule a daily reminder by one day.
-    def reschedule(self, id: int) -> None:
+    def reschedule(self, id: int, now: int) -> None:
         row = cast(
             sqlite3.Row | None,
             self.conn.execute(
@@ -99,7 +99,9 @@ class ReminderStore:
         zone = ZoneInfo(cast(str, row["time_zone"]))
         if not repeats_daily:
             raise ValueError(f"reminder {id} is one-off and cannot be rescheduled")
-        t = datetime.fromtimestamp(next_fire_at, tz=zone) + timedelta(days=1)
+        t = datetime.fromtimestamp(next_fire_at, tz=zone)
+        while t.timestamp() < now:
+            t = t + timedelta(days=1)
         with self.conn:
             cursor = self.conn.execute(
                 read_sql_file("reschedule.sql"),
@@ -107,6 +109,12 @@ class ReminderStore:
             )
             if cursor.rowcount != 1:
                 raise ReminderNotFoundError(id)
+
+    def get_due(self, now: int) -> list[Reminder]:
+        rows: list[sqlite3.Row] = self.conn.execute(
+            read_sql_file("get_due.sql"), {"now": now}
+        ).fetchall()
+        return rows_to_reminder_list(rows)
 
     def close(self) -> None:
         self.conn.close()
