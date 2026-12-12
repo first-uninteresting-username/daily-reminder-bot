@@ -100,7 +100,7 @@ class ReminderStore:
         if not repeats_daily:
             raise ValueError(f"reminder {id} is one-off and cannot be rescheduled")
         t = datetime.fromtimestamp(next_fire_at, tz=zone)
-        while t.timestamp() < now:
+        while int(t.timestamp()) <= now:
             t = t + timedelta(days=1)
         with self.conn:
             cursor = self.conn.execute(
