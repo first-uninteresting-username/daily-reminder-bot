@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 from math import floor
@@ -5,6 +6,8 @@ from threading import Event, Thread, current_thread
 
 from src.reminder import Reminder
 from src.reminder_store import ReminderStore
+
+logger = logging.getLogger(__name__)
 
 type SendFn = Callable[[str, str], None]
 
@@ -61,7 +64,11 @@ class Scheduler:
         with ReminderStore(self.db_path) as store:
             current = self.now()
             for reminder in store.get_due(current):
-                self._fire(store, reminder, current)
+                try:
+                    self._fire(store, reminder, current)
+                except Exception:
+                    pass
+                    # log properly
 
             return store.get_first_due_time()
 
@@ -71,6 +78,7 @@ class Scheduler:
 
         if store.is_banned(reminder.user):
             _ = store.delete(reminder.id, reminder.user)
+            return
 
         self.send(reminder.user, reminder.text)
 
@@ -85,6 +93,6 @@ class Scheduler:
             if next_due is None:
                 timeout = None
             else:
-                timeout = max(0, next_due - self.now())
+                timeout = max(1, next_due - self.now())
             _ = self.wake_event.wait(timeout)
             self.wake_event.clear()

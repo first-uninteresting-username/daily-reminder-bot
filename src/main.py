@@ -20,11 +20,16 @@ from src.responses import (
     UNSUCCESSFUL_DELETION_RESPONSE,
     USAGE_RESPONSE,
 )
+from src.scheduler import Scheduler
 
 SLACK_BOT_TOKEN = environ["SLACK_BOT_TOKEN"]
 SLACK_APP_TOKEN = environ["SLACK_APP_TOKEN"]
 
 app = App(token=SLACK_BOT_TOKEN)
+
+
+def send_dm(user: str, text: str) -> None:
+    _ = app.client.chat_postMessage(channel=user, text=text)
 
 
 @app.command("/daily-reminder-create")
@@ -149,7 +154,13 @@ def handle_info_command(ack: Ack, respond: Respond):
     )
 
 
-# Firing reminders
-
 if __name__ == "__main__":
-    SocketModeHandler(app, SLACK_APP_TOKEN).start()
+    scheduler = Scheduler(
+        db_path=DB_PATH,
+        send=send_dm,
+    )
+    scheduler.start()
+    try:
+        SocketModeHandler(app, SLACK_APP_TOKEN).start()
+    finally:
+        scheduler.stop()
