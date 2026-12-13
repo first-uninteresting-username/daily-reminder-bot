@@ -1,5 +1,8 @@
 import logging
+import signal
 from os import environ
+from threading import Event
+from types import FrameType
 
 from slack_bolt import Ack, App, Respond
 from slack_bolt.adapter.socket_mode import SocketModeHandler
@@ -23,24 +26,29 @@ from src.responses import (
 )
 from src.scheduler import Scheduler
 
+logger = logging.getLogger(__name__)
+
 SLACK_BOT_TOKEN = environ["SLACK_BOT_TOKEN"]
 SLACK_APP_TOKEN = environ["SLACK_APP_TOKEN"]
 
 app = App(token=SLACK_BOT_TOKEN)
 
 
+def send_dm(user: str, text: str) -> None:
+    _ = app.client.chat_postMessage(channel=user, text=text)
+
+
+scheduler = Scheduler(
+    db_path=DB_PATH,
+    send=send_dm,
+)
+
+
 @app.error
 def log_unhandled_error(
     error: Exception, body: dict[str, object], logger: logging.Logger
 ) -> None:
-    # Bolt calls this for any exception a command handler doesn't catch.
-    # Log which command failed, but not `body`: it holds the user's reminder
-    # text and user ID, which the privacy policy doesn't cover logging.
     logger.error("unhandled error in %s", body.get("command"), exc_info=error)
-
-
-def send_dm(user: str, text: str) -> None:
-    _ = app.client.chat_postMessage(channel=user, text=text)
 
 
 @app.command("/daily-reminder-create")
@@ -72,6 +80,7 @@ def handle_create_command(
             _ = respond(USAGE_RESPONSE)
             return
         id = store.add(reminder)
+        scheduler.wake()
         _ = respond(ACK_RESPONSE.format(id=id))
 
 
@@ -139,6 +148,7 @@ def handle_delete_command(ack: Ack, respond: Respond, command: dict[str, object]
         success = store.delete(reminder_id, user)
         if success:
             _ = respond(SUCCESSFULL_DELETION_RESPONSE.format(id=reminder_id))
+            scheduler.wake()
             return
         else:
             _ = respond(UNSUCCESSFUL_DELETION_RESPONSE.format(id=reminder_id))
@@ -170,12 +180,22 @@ if __name__ == "__main__":
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    scheduler = Scheduler(
-        db_path=DB_PATH,
-        send=send_dm,
-    )
+    shutdown_requested = Event()
+
+    def request_shutdown(signum: int, _frame: FrameType | None) -> None:
+        logger.info("received %s, shutting down", signal.Signals(signum).name)
+        shutdown_requested.set()
+
+    _ = signal.signal(signal.SIGTERM, request_shutdown)
+    _ = signal.signal(signal.SIGINT, request_shutdown)
+
+    handler = SocketModeHandler(app, SLACK_APP_TOKEN)
     scheduler.start()
     try:
-        SocketModeHandler(app, SLACK_APP_TOKEN).start()
+        handler.connect()
+        logger.info("connected to Slack, waiting for events")
+        _ = shutdown_requested.wait()
     finally:
+        handler.close()
         scheduler.stop()
+        logger.info("shutdown complete")
