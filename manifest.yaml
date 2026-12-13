@@ -1,0 +1,38 @@
+display_information:
+  name: Daily Reminder
+  description: DM-based daily and one-off reminders
+features:
+  app_home:
+    home_tab_enabled: false
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: true
+  bot_user:
+    display_name: Daily Reminder
+    always_online: true
+  slash_commands:
+    - command: /daily-reminder-create
+      description: Create a reminder (daily if time only, one-off with a date)
+      usage_hint: "Stand up - 09:30  |  Call mum - 2026-12-24T18:00"
+      should_escape: false
+    - command: /daily-reminder-list
+      description: List your reminders
+      should_escape: false
+    - command: /daily-reminder-delete
+      description: Delete a reminder by its ID
+      usage_hint: "<id>"
+      should_escape: false
+    - command: /daily-reminder-info
+      description: Privacy policy and terms of service
+      should_escape: false
+oauth_config:
+  scopes:
+    bot:
+      - commands
+      - chat:write
+      - users:read
+settings:
+  interactivity:
+    is_enabled: false
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false

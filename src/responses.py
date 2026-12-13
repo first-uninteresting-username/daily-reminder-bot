@@ -49,8 +49,7 @@ PRIVACY_POLICY_RESPONSE = (
     "your reminders with /daily-reminder-list and delete them with "
     "/daily-reminder-delete; for anything else, contact {operator_email}.\n\n"
     # Art. 13(2)(d): complaint
-    "You have the right to lodge a complaint with a data protection authority, "
-    "for example {supervisory_authority}.\n\n"
+    "You have the right to lodge a complaint with a data protection authority.\n\n"
     # Art. 13(2)(f): automated decision-making
     "The bot makes no automated decisions about you. Bans are decided manually by "
     "the operator.\n"

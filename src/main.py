@@ -8,7 +8,7 @@ from slack_bolt import Ack, App, Respond
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 from slack_sdk import WebClient
 
-from src.const import ADDITIONAL_NOTES, DB_PATH, OPERATOR_EMAIL, OPERATOR_NAME
+from src.const import ADDITIONAL_NOTES, DB_PATH, HOSTING, OPERATOR_EMAIL, OPERATOR_NAME
 from src.lookup_helpers import extract_command, format_reminder_rows, lookup_timezone
 from src.reminder import Reminder
 from src.reminder_store import ReminderStore
@@ -164,6 +164,7 @@ def handle_info_command(ack: Ack, respond: Respond):
             operator_name=OPERATOR_NAME,
             operator_email=OPERATOR_EMAIL,
             additional_notes=ADDITIONAL_NOTES,
+            hosting=HOSTING,
         )
     )
     _ = respond(

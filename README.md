@@ -59,6 +59,7 @@ devenv shell
 - I used AI for implementing few minor helper functions
 - AI wrote privacy policy and TOS
 - Logging is done by AI
+- Slack app manifest was written by AI
 
 ## Credits
 
