@@ -63,7 +63,7 @@ devenv shell
 
 ## Credits
 
-<!-- People who helped, libraries you leaned on, asset packs you used. -->
+- Icon made with icon.kitchen
 
 ## License
 

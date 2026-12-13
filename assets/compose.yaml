@@ -1,0 +1,19 @@
+services:
+  bot:
+    image: ghcr.io/first-uninteresting-username/daily-reminder-bot:latest
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      SLACK_BOT_TOKEN: # Slack bot token
+      SLACK_APP_TOKEN: # Slack app token
+      DRB_DB_PATH: /data/reminders.db
+      # For privacy policy
+      DRB_OPERATOR_NAME: # Operator name
+      DRB_OPERATOR_EMAIL: # Operator email
+      DRB_HOSTING: # Hosting details
+      DRB_ADDITIONAL_NOTES: # Additional details
+    volumes:
+      - reminder-data:/data
+
+volumes:
+  reminder-data:
