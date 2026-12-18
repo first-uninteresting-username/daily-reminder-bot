@@ -1,6 +1,6 @@
 services:
   bot:
-    image: ghcr.io/first-uninteresting-username/daily-reminder-bot:latest
+    image: ghcr.io/first-uninteresting-username/daily-reminder-bot:latest@sha256:2939e3cf13e881d5829a4a2b3c47430d80493a4634a63198bf4919cf015a9559
     pull_policy: always
     restart: unless-stopped
     environment:
